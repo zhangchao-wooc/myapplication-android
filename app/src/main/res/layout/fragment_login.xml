@@ -6,11 +6,11 @@
     android:layout_height="match_parent"
     tools:context=".fragments.LoginFragment">
 
-    <WebView
-        android:id="@+id/webview"
-        android:layout_width="590dp"
-        android:layout_height="753dp"
-        tools:layout_editor_absoluteY="-22dp" />
+<!--    <WebView-->
+<!--        android:id="@+id/webview"-->
+<!--        android:layout_width="590dp"-->
+<!--        android:layout_height="753dp"-->
+<!--        tools:layout_editor_absoluteY="-22dp" />-->
 
     <TextView
         android:id="@+id/textview_first"
