@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven { url 'https://qapm-maven.pkg.coding.net/repository/qapm_sdk/android_release/' }
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://qapm-maven.pkg.coding.net/repository/qapm_sdk/android_release/' }
+        maven { url 'https://pkgs.dev.azure.com/MicrosoftDeviceSDK/DuoSDK-Public/_packaging/Duo-SDK-Feed/maven/v1' }
+//       使用百度 push SDK 时引入
+        maven { url 'https://developer.huawei.com/repo/' }
+    }
+}
+rootProject.name = "My Application"
+include ':app'
