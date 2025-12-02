@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import com.baidu.android.pushservice.PushManager
 import com.baidu.android.pushservice.PushMessageReceiver
+import com.cenobots.myapplication.MyPushManager.PushEventParams
 import com.cenobots.myapplication.activities.MainActivity
 import com.cenobots.myapplication.models.BaiduPush.BindResult
 import com.cenobots.myapplication.models.BaiduPush.UnBindResult
@@ -19,9 +20,9 @@ class BaiduPushMessageReceiver : PushMessageReceiver() {
                 + ", userId=" + userId + ", channelId=" + channelId + ", requestId=" + requestId)
         Log.d(TAG, log)
         PushManager.requestOppoNotification(context)
-        MyPushManager.notifyBaiduPushBindListeners(
-            "onBind",
-            BindResult(errorCode, appId, userId, channelId, requestId)
+        MyPushManager.notifyPushEventListeners(
+            MyPushManager.PushEventType.BIND,
+            PushEventParams.OnBind(errorCode, appId, userId, channelId, requestId)
         )
         //        EventBus.getDefault().post(new GetBaiduPushTokenEvent(errorCode, appId, userId, channelId, requestId));
     }
@@ -31,7 +32,7 @@ class BaiduPushMessageReceiver : PushMessageReceiver() {
         val log = "Unbind: errorCode=$errorCode, requestId=$requestId"
         Log.d(TAG, log)
         // 用户关闭push(即解绑)的回调
-        MyPushManager.notifyBaiduPushBindListeners("onUnbind", UnBindResult(errorCode, requestId))
+        MyPushManager.notifyPushEventListeners(MyPushManager.PushEventType.UNBIND, PushEventParams.OnUnBind(UnBindResult(errorCode, requestId)))
     }
 
     // onMessage 方法从v7.2.1版本开始新增notifyId参数
@@ -54,12 +55,12 @@ class BaiduPushMessageReceiver : PushMessageReceiver() {
     ) {
         Log.d(TAG, "onNotificationClicked customContentString = $customContentString")
         // 在这里处理通知类型消息(含厂商代理)的落地页跳转
-        val intent = Intent(context, MainActivity::class.java)
-        intent.setPackage(context.packageName)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+//        val intent = Intent(context, MainActivity::class.java)
+//        intent.setPackage(context.packageName)
+//        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+//        context.startActivity(intent)
         // 调用SDK中的方法通知监听器
-        MyPushManager.onNotificationClicked(context, title, description, customContentString)
+        MyPushManager.notifyPushEventListeners(MyPushManager.PushEventType.NOTIFICATION_CLICKED, PushEventParams.OnNotificationClicked(title, description, customContentString))
     }
 
     override fun onNotificationArrived(

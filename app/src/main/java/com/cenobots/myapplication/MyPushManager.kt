@@ -24,38 +24,50 @@ class MyPushManager private constructor(private val context: Context) {
     /**
      * 注册操作回调接口
      */
-    interface RegisterCallback {
+    interface Callback {
         /**
          * 操作成功时的回调。
          * @param data 操作成功的业务数据，如注册成功时的token信息等。
          */
-        fun onSuccess(data: RegisterResult?)
+        fun onSuccess(data: String)
 
         /**
          * 操作失败时的回调
-         * @param data 操作失败的业务数据
+         * @param errCode 操作失败的 code
+         * @param errMsg 操作失败的信息
          */
-        fun onFail(data: RegisterResult?)
+        fun onFail(errCode: Int, errMsg: String)
     }
 
-    class RegisterResult(val errorCode: Int, val message: String?, @JvmField val data: String?)
+    class RegisterResult(data: String)
+
+    // 定义所有事件类型
+    enum class PushEventType {
+        BIND,
+        NOTIFICATION_CLICKED,
+        UNBIND,
+    }
+    sealed class PushEventParams {
+        data class OnBind(
+            val errorCode: Int, val appId: String?,
+            val userId: String?, val channelId: String?, val requestId: String?) : PushEventParams()
+        data class OnUnBind(var data: UnBindResult) : PushEventParams()
+        data class OnNotificationClicked(var title: String?, var description: String?, var customContentString: String?) : PushEventParams()
+    }
+    // 统一的回调接口
+    interface PushEventListener {
+        fun onEvent(eventType: PushEventType, params: PushEventParams)
+    }
 
     /**
      * 监听 baidu push 绑定结果
      */
-    interface BaiduPushBindListener {
-        /**
-         * 绑定成功时的回调。
-         * @param data 为业务参数 。 String appId, String userId, String channelId, String requestId
-         */
-        fun onBind(data: BindResult?)
-
-        /**
-         * 解绑成功时的回调
-         * @param data int errorCode 为 0 时正常 String requestId 请求 Id
-         */
-        fun onUnBind(data: UnBindResult?)
+    interface NotificationClickedListener {
+        fun complete(context: Context?, title: String?, description: String?,
+                     customContentString: String?)
     }
+
+
 
     companion object {
         private const val TAG = "MyPushManager"
@@ -73,9 +85,9 @@ class MyPushManager private constructor(private val context: Context) {
         // Baidu
         var baiduApiKey: String? = null
         var baiduPlatformArn: String? = null
-        private var baiduListener: BaiduPushBindListener? = null
-        private val baiduPushBindListeners: MutableList<BaiduPushBindListener> =
-            CopyOnWriteArrayList<BaiduPushBindListener>()
+        private var baiduBindEventListener: PushEventListener? = null
+        private val pushEventListeners: MutableList<PushEventListener> =
+            CopyOnWriteArrayList<PushEventListener>()
 
         //  Other china mobile phone company
         var xmAppId: String? = null
@@ -110,7 +122,7 @@ class MyPushManager private constructor(private val context: Context) {
          * @throws IllegalStateException 如果未初始化
          */
         private fun getContext(): Context {
-            return requireNotNull(Companion.context) { "MyPushManager 未初始化，请先在 Application 中调用 init() 方法" }
+            return requireNotNull(context) { "MyPushManager 未初始化，请先在 Application 中调用 init() 方法" }
         }
 
         @JvmStatic
@@ -127,14 +139,14 @@ class MyPushManager private constructor(private val context: Context) {
         // 当用户同意隐私协议后再 setAuthorizedState 为 true
         // 未取得用户隐私协议授权 setAuthorizedState 为 false，此时 SDK 会出现初始化失败情况
         @JvmStatic
-        fun register(callback: RegisterCallback) {
+        fun register(callback: Callback) {
             Log.d(TAG, "initAmazonSNS: $isGoogleRom")
             try {
                 if (isGoogleRom) {
                     FirebaseMessaging.getInstance().getToken()
                         .addOnCompleteListener(OnCompleteListener { task: Task<String?>? ->
                             if (!task!!.isSuccessful) {
-                                callback.onFail(RegisterResult(9010001, null, null))
+                                callback.onFail(9010001, "Get Firebase Token Fail")
                                 Log.w(TAG, "Get Firebase Token Fail", task.exception)
                             }
                             val token = task.getResult()
@@ -146,31 +158,26 @@ class MyPushManager private constructor(private val context: Context) {
                     )
                 } else {
                     // 如果已经添加过监听器，则不重复添加和初始化
-                    if (baiduListener == null) {
-                        baiduListener = object : BaiduPushBindListener {
-                            override fun onBind(data: BindResult?) {
-                                Log.d(TAG, "addBaiduPushBindListener_onBind: $data")
-                                if (data?.errorCode != 0) {
-                                    Log.w(TAG, "获取 Baidu Token 失败, ErrorCode=" + data?.errorCode)
-                                    callback.onFail(
-                                        RegisterResult(
-                                            9010002,
-                                            "获取 Baidu Token 失败, ErrorCode=" + data?.errorCode,
-                                            null
-                                        )
-                                    )
-                                    return
+                    if (baiduBindEventListener == null) {
+                        class MyPushEventListener : PushEventListener {
+                            override fun onEvent(eventType: PushEventType, params: PushEventParams) {
+                                if(eventType == PushEventType.BIND) {
+                                    val data = params as? PushEventParams.OnBind
+                                    if (data?.errorCode != 0) {
+                                        Log.w(TAG, "获取 Baidu Token 失败, ErrorCode=" + data?.errorCode)
+                                        callback.onFail(9010002, "获取 Baidu Token 失败, ErrorCode=" + data?.errorCode)
+                                        return
+                                    }
+                                    registerDeviceWithSNS(data.channelId, data.userId, callback)
                                 }
-                                registerDeviceWithSNS(data.channelId, data.userId, callback)
                             }
-
-                            override fun onUnBind(data: UnBindResult?) {}
                         }
-                        addBaiduPushBindListener(baiduListener)
+                        this.baiduBindEventListener = MyPushEventListener();
+                        addPushEventListener(baiduBindEventListener)
                     }
 
                     PushManager.startWork(
-                        Companion.context?.applicationContext,
+                        context?.applicationContext,
                         PushConstants.LOGIN_TYPE_API_KEY,
                         baiduApiKey
                     )
@@ -201,7 +208,7 @@ class MyPushManager private constructor(private val context: Context) {
                 return snsClient
             }
 
-        fun registerDeviceWithSNS(token: String?, callback: RegisterCallback) {
+        fun registerDeviceWithSNS(token: String?, callback: Callback) {
             registerDeviceWithSNS(token, null, callback)
         }
 
@@ -209,11 +216,11 @@ class MyPushManager private constructor(private val context: Context) {
         private fun registerDeviceWithSNS(
             token: String?,
             baiduUserId: String?,
-            callback: RegisterCallback
+            callback: Callback
         ) {
             if (token == null || token.isEmpty()) {
                 Log.w(TAG, "无法注册到SNS：token为空")
-                callback.onFail(RegisterResult(9010003, "token 为空", null))
+                callback.onFail(9010003, "token 为空")
                 return
             }
 
@@ -224,7 +231,7 @@ class MyPushManager private constructor(private val context: Context) {
                     val snsClient: AmazonSNSClient? = sNSClient
                     if (snsClient == null) {
                         Log.e(TAG, "SNS客户端初始化失败")
-                        callback.onFail(RegisterResult(9010004, "SNS客户端初始化失败", null))
+                        callback.onFail(9010004, "SNS客户端初始化失败")
                         return@Runnable
                     }
 
@@ -237,13 +244,7 @@ class MyPushManager private constructor(private val context: Context) {
                     } else {
                         if (baiduUserId == null || baiduUserId.isEmpty()) {
                             Log.w(TAG, "无法注册到SNS：baiduUserId 为空")
-                            callback.onFail(
-                                RegisterResult(
-                                    9010005,
-                                    "无法注册到SNS：baiduUserId 为空",
-                                    null
-                                )
-                            )
+                            callback.onFail(9010005, "无法注册到SNS：baiduUserId 为空")
                             return@Runnable
                         }
                         request.platformApplicationArn = baiduPlatformArn
@@ -262,11 +263,11 @@ class MyPushManager private constructor(private val context: Context) {
                     // 发送请求到SNS
                     val result = snsClient.createPlatformEndpoint(request)
                     arnStorage = result.endpointArn
-                    callback.onSuccess(RegisterResult(0, "成功注册到SNS", arnStorage))
+                    callback.onSuccess(result.endpointArn)
                     Log.d(TAG, "成功注册到SNS，端点ARN：$arnStorage")
                 } catch (e: Exception) {
                     Log.e(TAG, "注册到SNS失败: " + e.message, e)
-                    callback.onFail(RegisterResult(9010006, "注册到SNS失败: " + e.message, null))
+                    callback.onFail(9010006, "注册到SNS失败: " + e.message)
                 }
             }).start()
         }
@@ -299,27 +300,24 @@ class MyPushManager private constructor(private val context: Context) {
             }).start()
         }
 
-        fun notifyBaiduPushBindListeners(type: String, data: Any?) {
-            Log.d(TAG, "Notifying baidu push bind listeners.")
-            for (listener in baiduPushBindListeners) {
-                if (type == "onBind") {
-                    listener.onBind(data as BindResult?)
-                }
-                if (type == "onUnBind") {
-                    listener.onUnBind(data as UnBindResult?)
-                }
+        fun notifyPushEventListeners(pushEventType: PushEventType, data: PushEventParams) {
+            Log.d(TAG, "Notifying baidu push bind listeners. size=${pushEventListeners.size}\"")
+            for (listener in pushEventListeners) {
+                listener.onEvent(pushEventType, data)
             }
         }
 
-        fun addBaiduPushBindListener(listener: BaiduPushBindListener?) {
-            if (listener != null && !baiduPushBindListeners.contains(listener)) {
-                Log.d(TAG, "addBaiduPushBindListener")
-                baiduPushBindListeners.add(listener)
+        fun addPushEventListener(listener: PushEventListener?) {
+            Log.d(TAG, "addPushEventListener start")
+            if (listener != null && !pushEventListeners.contains(listener)) {
+                pushEventListeners.add(listener)
+                Log.d(TAG, "addPushEventListener size=${pushEventListeners.size}")
             }
         }
 
-        fun removeBaiduPushBindListener(listener: BaiduPushBindListener?) {
-            baiduPushBindListeners.remove(listener)
+        fun removePushEventListener(listener: PushEventListener?) {
+            Log.d(TAG, "removePushEventListener")
+            pushEventListeners.remove(listener)
         }
     }
 }

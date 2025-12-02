@@ -11,12 +11,12 @@ plugins {
 
 android {
     namespace 'com.cenobots.myapplication'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.cenobots.myapplication"
         minSdk 24
-        targetSdk 33
+        targetSdk 36
         versionCode 1
         versionName "1.0"
 
@@ -79,7 +79,7 @@ dependencies {
     implementation 'com.microsoft.identity.client:msal:6.0.1'
 
     // Import the Firebase BoM
-    implementation platform('com.google.firebase:firebase-bom:34.3.0')
+    implementation platform('com.google.firebase:firebase-bom:34.5.0')
     // TODO: Add the dependencies for Firebase products you want to use
     // When using the BoM, don't specify versions in Firebase dependencies
     implementation  'com.google.firebase:firebase-messaging'
@@ -92,9 +92,8 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
 
     // 添加 Amazon SNS SDK 依赖
-    implementation 'com.amazonaws:aws-android-sdk-core:2.73.0'
-    implementation 'com.amazonaws:aws-android-sdk-sns:2.73.0'
-    implementation 'com.amazonaws:aws-android-sdk-mobile-client:2.73.0'
+    implementation 'com.amazonaws:aws-android-sdk-core:2.81.1'
+    implementation 'com.amazonaws:aws-android-sdk-sns:2.81.1'
     // 百度 Push SDK
 //    implementation(name:'baidu-push-sdk-8.3.68.2-ext', ext:'aar')
     implementation files('libs/baidu-push-sdk-8.3.68.2-ext.aar')

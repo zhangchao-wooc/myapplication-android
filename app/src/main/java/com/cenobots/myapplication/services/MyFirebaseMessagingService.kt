@@ -23,7 +23,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         // 当FCM Token刷新时，获取到最新的Token并上报
-        Log.d("FCM", "Refreshed token: " + token)
+        Log.d("FCM", "Refreshed token: $token")
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
@@ -31,10 +31,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         var data: MutableMap<String?, String?>? = null
         Log.d(TAG, "这里处理收到的消息: ")
 
-        if (remoteMessage.getData().size > 0) {
+        if (remoteMessage.getData().isNotEmpty()) {
             // 处理携带数据的消息
             data = remoteMessage.getData()
-            Log.d(TAG, "Message data payload: " + data)
+            Log.d(TAG, "Message data payload: $data")
 
             printMapAsJson(data)
         }
@@ -78,9 +78,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         )
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val CHANNEL_ID =
-            Objects.requireNonNullElse<String>(notification.getChannelId(), "default_channel")
+            Objects.requireNonNullElse<String>(notification.channelId, "default_channel")
         val NotificationPriority = Objects.requireNonNullElse<Int>(
-            notification.getNotificationPriority(),
+            notification.notificationPriority,
             NotificationCompat.PRIORITY_HIGH
         )
 
@@ -93,8 +93,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.cenobots_icon)
-            .setContentTitle(notification.getTitle())
-            .setContentText(notification.getBody())
+            .setContentTitle(notification.title)
+            .setContentText(notification.body)
             .setPriority(NotificationPriority)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
